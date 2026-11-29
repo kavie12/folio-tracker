@@ -4,9 +4,9 @@
  *   Page title: "Supernatural - S8 - E4"                             (season and episode in the title)
  */
 export const meta = {
-  id: 'catflix',
-  name: 'catflix',
-  domains: ['catflix.mov'],
+  id: "catflix",
+  name: "Catflix",
+  domains: ["catflix.mov"],
   // Domains of embedded players, if the video lives in a cross-origin iframe (see README).
   frameDomains: [],
 };
@@ -18,8 +18,10 @@ export function extract({ url, title }) {
 
   const mediaType = m[1];
   const tmdbId = Number(m[2]);
-  if (mediaType === 'movie') return { mediaType, tmdbId };
+  if (mediaType === "movie") return { mediaType, tmdbId };
 
   const se = title.match(/\bS(\d{1,3})\s*[-–—]?\s*E(\d{1,4})\b/i);
-  return se ? { mediaType, tmdbId, season: Number(se[1]), episode: Number(se[2]) } : { mediaType, tmdbId };
+  return se
+    ? { mediaType, tmdbId, season: Number(se[1]), episode: Number(se[2]) }
+    : { mediaType, tmdbId };
 }

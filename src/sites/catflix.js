@@ -1,12 +1,12 @@
 /**
- * Cinecat
- *   https://cinecat.eu/media/tmdb-tv-1622-supernatural/6911/162698   (TMDB id in the URL)
+ * Catflix
+ *   https://catflix.mov/media/tmdb-tv-1622-supernatural/6911/162698   (TMDB id in the URL)
  *   Page title: "Supernatural - S8 - E4"                             (season and episode in the title)
  */
 export const meta = {
-  id: 'cinecat',
-  name: 'Cinecat',
-  domains: ['cinecat.eu'],
+  id: 'catflix',
+  name: 'catflix',
+  domains: ['catflix.mov'],
   // Domains of embedded players, if the video lives in a cross-origin iframe (see README).
   frameDomains: [],
 };

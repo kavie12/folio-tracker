@@ -13,7 +13,7 @@
   "permissions": ["storage", "notifications"],
   "browser_specific_settings": {
     "gecko": {
-      "id": "folio-tracker@example.com",
+      "id": "folio-tracker@kavie12.dev",
       "strict_min_version": "128.0",
       "data_collection_permissions": { "required": ["authenticationInfo", "browsingActivity"] }
     }

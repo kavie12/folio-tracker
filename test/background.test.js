@@ -811,7 +811,7 @@ test("Add to Continue explains when the database update is missing", async () =>
   });
   const result = await listener({ type: "addContinue", tabId }, { id: "ext" });
   assert.equal(result.ok, false);
-  assert.match(result.error, /migration 007/);
+  assert.match(result.error, /database is out of date/);
 });
 
 // ═════════════ a finished season (season only) ═════════════
@@ -955,7 +955,7 @@ test("undoing a mark puts a movie back in Continue only if it was there", async 
   assert.equal(posts.length, 0);
 });
 
-test("Add to Continue names migration 009 when the database cannot hold movies yet", async () => {
+test("Add to Continue explains when the database cannot hold movies yet", async () => {
   reset([]);
   continueError = {
     code: "42P10",
@@ -965,5 +965,5 @@ test("Add to Continue names migration 009 when the database cannot hold movies y
   const tabId = await openMovie();
   const result = await listener({ type: "addContinue", tabId }, { id: "ext" });
   assert.equal(result.ok, false);
-  assert.match(result.error, /migration 009/);
+  assert.match(result.error, /database is out of date/);
 });

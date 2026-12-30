@@ -19,14 +19,14 @@ Open a movie or episode on a supported site and Folio Tracker recognises it, sho
 
 | Site | Domain | How the title is identified |
 | --- | --- | --- |
-| Cinecat | `cinecat.eu` | TMDB id in the URL, season and episode from the page title (`Show - S8 - E4`) |
+| Catflix | `catflix.mov` | TMDB id in the URL, season and episode from the page title (`Show - S8 - E4`) |
 | Cinejoy | `cinejoy.pk` | TMDB id, season and episode in the URL (`/watch/tv/1622/8/3`) |
 
 The same list is shown in the extension's **Sites** tab, and on the sign-in screen. Each site has an **Open** button that opens it in a new tab.
 
 ## Requirements
 
-- Node 20 or newer
+- Node 24 (`.nvmrc`)
 - Firefox 128 or newer
 - A running Folio setup: Supabase project and the Cloudflare Worker, **redeployed with the `/details` route** (see [Folio backend](#folio-backend))
 
@@ -234,6 +234,7 @@ The two default modules ship with `frameDomains: []` because those sites' player
 | `npm run package` | Build and create an unsigned `artifacts/*.zip` |
 | `npm test` | Run the unit and DOM tests |
 | `npm run lint` | Lint `dist/` with Mozilla's validator |
+| `npm run lint:code` | Lint the source with ESLint |
 
 ## Folio backend
 
@@ -243,7 +244,7 @@ The extension talks to the web app's backend directly and depends only on:
 | --- | --- |
 | `watch_history` columns `user_id, media_id, media_type, title, poster_path, release_year, last_season, last_episode, watched_at` | Reading and writing history (Row Level Security applies) |
 | Unique `(user_id, media_id, media_type)` | Idempotent inserts |
-| `continue_watching` table (migrations `005`, `006`, `007_continue_manual_and_season_complete.sql` and `009_continue_movies.sql`) with unique `(user_id, media_id, media_type)`, the `manual` flag, and the triggers that guard and prune it | The Continue list |
+| `continue_watching` table (Folio's `supabase/migrations/`) with unique `(user_id, media_id, media_type)`, the `manual` flag, and the triggers that guard and prune it | The Continue list |
 | A progress with a season and no episode means the season is finished | Season progress, Continue clean-up |
 | Worker `GET /details/{movie\|tv}/{id}` (TMDB's details, including `seasons` and `last_episode_to_air`) | Title, poster, year, episodes per season, last aired episode |
 | Worker accepts `moz-extension://` origins | Requests from the extension |
@@ -253,7 +254,7 @@ If you change one of these in the web app, change the extension in the same pull
 ## Project structure
 
 ```
-folio-extension/
+folio-tracker/
 ├─ src/
 │  ├─ sites/          One module per streaming site (the part you edit most)
 │  ├─ content/        tracker.js: identifies media, follows <video>
@@ -268,7 +269,7 @@ folio-extension/
 
 ## Publishing on addons.mozilla.org (optional)
 
-For a public listing, upload the output of `npm run package` at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/). Because `dist/` is bundled, Mozilla also asks for the **source code**: upload this repository as a zip and give `npm ci && npm run build` as the build command (Node 20, values from `.env.example`). Raise `version` in `package.json` for every release.
+For a public listing, upload the output of `npm run package` at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/). Because `dist/` is bundled, Mozilla also asks for the **source code**: upload this repository as a zip and give `npm ci && npm run build` as the build command (Node 24, values from `.env.example`). Raise `version` in `package.json` for every release.
 
 ## Known limits
 

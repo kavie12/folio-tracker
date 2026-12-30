@@ -4,6 +4,9 @@
   "private": true,
   "description": "Firefox extension that automatically logs what you watch to Folio",
   "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "watch": "node --watch-path=src scripts/build.mjs",
@@ -11,12 +14,16 @@
     "package": "npm run build && web-ext build --source-dir dist --artifacts-dir artifacts --overwrite-dest",
     "lint": "web-ext lint --source-dir dist",
     "test": "node --test",
-    "release": "bash scripts/release.sh"
+    "release": "bash scripts/release.sh",
+    "lint:code": "eslint ."
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@fontsource/bricolage-grotesque": "^5.1.0",
     "@fontsource/instrument-sans": "^5.1.0",
     "esbuild": "^0.24.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "jsdom": "^25.0.1",
     "web-ext": "^8.3.0"
   }

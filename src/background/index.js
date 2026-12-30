@@ -150,9 +150,8 @@ async function addToContinueNow(tabId) {
     const meta = await getDetails(ref);
     await saveContinue(ref, meta, url, { manual: true });
   } catch (err) {
-    if (/manual/.test(err.detail ?? '')) return { ok: false, error: 'Continue needs the latest database update (migration 007).' };
-    // The media_type column is missing, or the unique key does not include it yet.
-    if (/media_type|ON CONFLICT/.test(err.detail ?? '')) return { ok: false, error: 'Continue needs the latest database update (migration 009).' };
+    // A column or the unique key this needs is missing: Folio's migrations have not run yet.
+    if (/manual|media_type|ON CONFLICT/.test(err.detail ?? '')) return { ok: false, error: 'Folio’s database is out of date, so this can’t be saved yet.' };
     return { ok: false, error: err.message };
   }
   if (tabs.get(tabId)?.media && mediaKey(tabs.get(tabId).media) === key) {

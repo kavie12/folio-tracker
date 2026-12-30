@@ -78,7 +78,7 @@ test('getContinue returns the saved episode for a show, or null', async () => {
   assert.deepEqual(await getContinue(ref), { season: 8, episode: 5 });
   assert.match(calls[0].url, /continue_watching\?media_id=eq\.1622&media_type=eq\.tv&select=season,episode,url&limit=1/);
 
-  calls = fakeFetch(() => new Response(JSON.stringify([])));
+  fakeFetch(() => new Response(JSON.stringify([])));
   assert.equal(await getContinue(ref), null);
 });
 

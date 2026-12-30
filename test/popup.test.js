@@ -320,14 +320,14 @@ test("Add to Continue shows why it failed", async (t) => {
   const { doc } = await open(tvState({ canAddContinue: true }), undefined, [], {
     [MSG.ADD_CONTINUE]: () => ({
       ok: false,
-      error: "Continue needs the latest database update (migration 007).",
+      error: "Folio’s database is out of date, so this can’t be saved yet.",
     }),
   });
   [...doc.querySelectorAll(".btn")]
     .find((b) => b.textContent === "Add to Continue")
     .click();
   await settle();
-  assert.match(doc.querySelector("[role=alert]").textContent, /migration 007/);
+  assert.match(doc.querySelector("[role=alert]").textContent, /database is out of date/);
 });
 
 test("Add to Continue is hidden when it is not offered", async (t) => {

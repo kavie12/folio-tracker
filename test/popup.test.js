@@ -369,3 +369,27 @@ test("no next-up line when nothing follows", async (t) => {
   );
   assert.doesNotMatch(doc.body.textContent, /Next up/);
 });
+
+// ── movies ──────────────────────────────────────────────────
+test("Continue tab shows a movie with its year and no episode label", async (t) => {
+  t.after(() => mock.timers.reset());
+  const { doc, opened } = await open(tvState(), undefined, [
+    item({
+      mediaId: 603,
+      mediaType: "movie",
+      title: "The Matrix",
+      releaseYear: 1999,
+      season: null,
+      episode: null,
+      url: "https://cinejoy.pk/watch/movie/603",
+    }),
+  ]);
+  tab(doc, "Continue").click();
+  await settle();
+  const row = doc.querySelector(".cont");
+  assert.match(row.textContent, /The Matrix/);
+  assert.match(row.textContent, /1999, Movie/);
+  assert.equal(row.querySelector(".pill"), null);
+  row.querySelector(".btn-primary").click();
+  assert.deepEqual(opened, ["https://cinejoy.pk/watch/movie/603"]);
+});

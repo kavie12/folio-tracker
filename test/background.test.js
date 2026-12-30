@@ -98,6 +98,15 @@ globalThis.fetch = async (url, init = {}) => {
       }),
     );
   }
+  if (u.includes("/details/movie/")) {
+    return new Response(
+      JSON.stringify({
+        title: "The Matrix",
+        poster_path: "/m.jpg",
+        release_date: "1999-03-31",
+      }),
+    );
+  }
   if (u.includes("/rest/v1/watch_history")) {
     if (method === "GET") return new Response(JSON.stringify(history));
     historyWrites.push({ method, body });
@@ -109,6 +118,8 @@ globalThis.fetch = async (url, init = {}) => {
         watched_at: "t",
       });
     if (method === "DELETE") history.length = 0;
+    // like the database trigger: a watched movie leaves Continue
+    if (method === "POST" && body.media_type === "movie") continueRows = [];
     // like the database trigger: progress that reaches an entry (or finishes its season) removes it
     const p = history[0];
     if (p?.last_season != null) {
@@ -242,8 +253,8 @@ test("a show that is not in the history is not saved", async () => {
   assert.equal(posts.length, 0);
 });
 
-test("movies never go to Continue", async () => {
-  reset(progress(8, 4));
+test("opening a movie does not save it to Continue by itself", async () => {
+  reset([]);
   await open({ mediaType: "movie", url: "https://cinejoy.pk/watch/movie/603" });
   assert.equal(posts.length, 0);
 });
@@ -762,7 +773,7 @@ test("Add to Continue saves the open episode for a show that is not tracked, mar
   assert.equal(state.continued, true);
 });
 
-test("Add to Continue is not offered for a movie, or an episode that is already in the history", async () => {
+test("Add to Continue is not offered for a movie or an episode that is already in the history", async () => {
   reset(progress(8, 6));
   const movie = await open({
     mediaType: "movie",
@@ -772,10 +783,6 @@ test("Add to Continue is not offered for a movie, or an episode that is already 
     (await listener({ type: "getState", tabId: movie }, { id: "ext" }))
       .canAddContinue,
     false,
-  );
-  assert.deepEqual(
-    await listener({ type: "addContinue", tabId: movie }, { id: "ext" }),
-    { ok: false, error: "Open a TV episode first." },
   );
 
   const watched = await open({
@@ -829,4 +836,134 @@ test("episodes inside a finished season count as already watched", async () => {
   const state = await listener({ type: "getState", tabId }, { id: "ext" });
   assert.equal(state.done, true);
   assert.equal(posts.length, 0);
+});
+
+// ═════════════ movies ═════════════
+const MOVIE_URL = "https://cinejoy.pk/watch/movie/603";
+const openMovie = (url = MOVIE_URL) => open({ mediaType: "movie", url });
+const play = async (tabId, ratio) => {
+  await listener(VIDEO_AT(ratio), SENDER(tabId));
+  await settle();
+};
+
+test("a movie goes to Continue once more than 20% has played, silently and only once", async () => {
+  reset([]);
+  const tabId = await openMovie();
+  await play(tabId, 0.2);
+  assert.equal(posts.length, 0); // exactly 20% is not enough
+
+  await play(tabId, 0.21);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].media_id, 603);
+  assert.equal(posts[0].media_type, "movie");
+  assert.equal(posts[0].season, null);
+  assert.equal(posts[0].episode, null);
+  assert.equal(posts[0].title, "The Matrix");
+  assert.equal(posts[0].url, MOVIE_URL);
+  assert.equal("manual" in posts[0], false);
+
+  await play(tabId, 0.4);
+  assert.equal(posts.length, 1);
+  assert.equal(notifications.length, 0);
+  const state = await listener({ type: "getState", tabId }, { id: "ext" });
+  assert.equal(state.continued, true);
+  assert.equal(state.canAddContinue, false);
+});
+
+test("an episode does not go to Continue because of how much has played", async () => {
+  reset([]);
+  const tabId = await open({
+    season: 2,
+    episode: 3,
+    url: "https://cinejoy.pk/watch/tv/1622/2/3",
+  });
+  await play(tabId, 0.5);
+  assert.equal(posts.length, 0);
+});
+
+test("a movie that is already in the history is not saved when it is watched again", async () => {
+  reset([{ last_season: null, last_episode: null, watched_at: "t" }]);
+  await play(await openMovie(), 0.5);
+  assert.equal(posts.length, 0);
+});
+
+test("a movie that jumps straight past 80% is marked as watched, not saved to Continue", async () => {
+  reset([]);
+  const tabId = await openMovie();
+  await play(tabId, 0.85);
+  await play(tabId, 0.9);
+  assert.equal(historyWrites.length, 1);
+  assert.equal(posts.length, 0);
+});
+
+test("the Save to Continue setting also covers movies", async () => {
+  reset([]);
+  local.settings = { saveContinue: false };
+  await play(await openMovie(), 0.5);
+  assert.equal(posts.length, 0);
+});
+
+test("a movie the user removed is not saved again while it keeps playing", async () => {
+  reset([]);
+  const tabId = await openMovie();
+  await play(tabId, 0.3);
+  continueRows = []; // removed in the web app
+  await play(tabId, 0.5);
+  assert.equal(posts.length, 1);
+});
+
+test("a movie already in Continue only gets its link refreshed", async () => {
+  reset([]);
+  continueRows = [{ season: null, episode: null, url: "https://old.example/" }];
+  const tabId = await openMovie();
+  await play(tabId, 0.5);
+  assert.equal(posts.length, 0);
+  assert.equal(patches.length, 1);
+  assert.equal(patches[0].url, MOVIE_URL);
+  assert.equal(notifications.length, 0);
+});
+
+test("Add to Continue saves a movie before it reaches 20%", async () => {
+  reset([]);
+  const tabId = await openMovie();
+  const state = await listener({ type: "getState", tabId }, { id: "ext" });
+  assert.equal(state.canAddContinue, true);
+  assert.deepEqual(
+    await listener({ type: "addContinue", tabId }, { id: "ext" }),
+    { ok: true },
+  );
+  assert.equal(posts[0].media_type, "movie");
+  assert.equal(posts[0].manual, true);
+  assert.equal(notifications.length, 0);
+});
+
+test("undoing a mark puts a movie back in Continue only if it was there", async () => {
+  reset([]);
+  let tabId = await openMovie();
+  await listener({ type: "addContinue", tabId }, { id: "ext" }); // added at 0%
+  await listener({ type: "markWatched", tabId }, { id: "ext" });
+  assert.deepEqual(continueRows, []);
+  await listener({ type: "undoMark", tabId }, { id: "ext" });
+  await settle();
+  assert.equal(continueRows.length, 1);
+
+  reset([]);
+  tabId = await openMovie();
+  await listener({ type: "markWatched", tabId }, { id: "ext" });
+  await listener({ type: "undoMark", tabId }, { id: "ext" });
+  await settle();
+  assert.equal(posts.length, 0);
+});
+
+test("Add to Continue names migration 009 when the database cannot hold movies yet", async () => {
+  reset([]);
+  continueError = {
+    code: "42P10",
+    message:
+      "there is no unique or exclusion constraint matching the ON CONFLICT specification",
+  };
+  const tabId = await openMovie();
+  const result = await listener({ type: "addContinue", tabId }, { id: "ext" });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /migration 009/);
 });

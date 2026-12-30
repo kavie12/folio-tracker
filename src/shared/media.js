@@ -8,6 +8,8 @@
 
 /** A title counts as watched once this fraction of it has played. */
 export const WATCHED_THRESHOLD = 0.8;
+/** A movie goes to Continue once more than this fraction of it has played. */
+export const CONTINUE_THRESHOLD = 0.2;
 /** Videos shorter than this (seconds) are ignored: ads, previews, intros. */
 export const MIN_DURATION = 120;
 
@@ -98,9 +100,16 @@ export function isNextEpisode(candidate, progress, episodeCounts) {
   return startsNextSeason && (count == null || progress.episode >= count);
 }
 
-/** Should opening `ref` put it in Continue? Only the episode right after recorded progress qualifies. */
-export function qualifiesForContinue(ref, entry, episodeCounts) {
-  return ref.mediaType === 'tv' && !!entry?.watched && isNextEpisode(ref, entry.progress, episodeCounts);
+/**
+ * Should `ref` be put in Continue automatically?
+ *  - an episode: when it is the one right after recorded progress
+ *  - a movie: when it is not in the history and more than 20% of it has played (`ratio`)
+ * `entry` is the title's history entry; null means it is not known (yet), so nothing qualifies.
+ */
+export function qualifiesForContinue(ref, entry, { episodeCounts, ratio = 0 } = {}) {
+  if (!entry) return false;
+  if (ref.mediaType === 'movie') return !entry.watched && ratio > CONTINUE_THRESHOLD;
+  return !!entry.watched && isNextEpisode(ref, entry.progress, episodeCounts);
 }
 
 /**

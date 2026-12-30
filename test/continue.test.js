@@ -36,18 +36,20 @@ function fakeFetch(responder) {
 }
 
 const ref = { mediaType: 'tv', tmdbId: 1622, season: 8, episode: 5 };
+const movie = { mediaType: 'movie', tmdbId: 603 };
 const meta = { title: 'Supernatural', posterPath: '/p.jpg', releaseYear: 2005 };
 
-test('saveContinue upserts one row per show, with the link', async () => {
+test('saveContinue upserts one row per title, with the link', async () => {
   const calls = fakeFetch(() => new Response(null, { status: 201 }));
   await saveContinue(ref, meta, 'https://cinejoy.pk/watch/tv/1622/8/5');
 
   const post = calls[0];
   assert.equal(post.method, 'POST');
-  assert.match(post.url, /continue_watching\?on_conflict=user_id,media_id/);
+  assert.match(post.url, /continue_watching\?on_conflict=user_id,media_id,media_type$/);
   assert.match(post.headers.Prefer, /merge-duplicates/);
   assert.equal(post.body.user_id, 'user-1');
   assert.equal(post.body.media_id, 1622);
+  assert.equal(post.body.media_type, 'tv');
   assert.equal(post.body.season, 8);
   assert.equal(post.body.episode, 5);
   assert.equal(post.body.url, 'https://cinejoy.pk/watch/tv/1622/8/5');
@@ -55,10 +57,26 @@ test('saveContinue upserts one row per show, with the link', async () => {
   assert.ok(post.body.updated_at);
 });
 
+test('a movie is saved without a season or episode, and looked up and updated as a movie', async () => {
+  let calls = fakeFetch(() => new Response(null, { status: 201 }));
+  await saveContinue(movie, { title: 'The Matrix', posterPath: null, releaseYear: 1999 }, 'https://cinejoy.pk/watch/movie/603');
+  assert.equal(calls[0].body.media_type, 'movie');
+  assert.equal(calls[0].body.season, null); // sent as null, so the database check passes
+  assert.equal(calls[0].body.episode, null);
+
+  calls = fakeFetch(() => new Response(JSON.stringify([])));
+  await getContinue(movie);
+  assert.match(calls[0].url, /media_id=eq\.603&media_type=eq\.movie&/);
+
+  calls = fakeFetch(() => new Response(null, { status: 204 }));
+  await updateContinueLink(movie, 'https://cinejoy.pk/watch/movie/603');
+  assert.match(calls[0].url, /continue_watching\?media_id=eq\.603&media_type=eq\.movie$/);
+});
+
 test('getContinue returns the saved episode for a show, or null', async () => {
   let calls = fakeFetch(() => new Response(JSON.stringify([{ season: 8, episode: 5 }])));
   assert.deepEqual(await getContinue(ref), { season: 8, episode: 5 });
-  assert.match(calls[0].url, /continue_watching\?media_id=eq\.1622&select=season,episode,url&limit=1/);
+  assert.match(calls[0].url, /continue_watching\?media_id=eq\.1622&media_type=eq\.tv&select=season,episode,url&limit=1/);
 
   calls = fakeFetch(() => new Response(JSON.stringify([])));
   assert.equal(await getContinue(ref), null);
@@ -77,7 +95,7 @@ test('updateContinueLink changes only the link of that episode', async () => {
   const calls = fakeFetch(() => new Response(null, { status: 204 }));
   await updateContinueLink(ref, 'https://cinejoy.pk/watch/tv/1622/8/5');
   assert.equal(calls[0].method, 'PATCH');
-  assert.match(calls[0].url, /continue_watching\?media_id=eq\.1622&season=eq\.8&episode=eq\.5$/);
+  assert.match(calls[0].url, /continue_watching\?media_id=eq\.1622&media_type=eq\.tv&season=eq\.8&episode=eq\.5$/);
   assert.equal(calls[0].body.url, 'https://cinejoy.pk/watch/tv/1622/8/5');
   assert.ok(calls[0].body.updated_at);
   assert.equal('season' in calls[0].body, false);
@@ -90,12 +108,12 @@ test("a failed write carries the server's reason", async () => {
 
 test('listContinue maps rows, newest first', async () => {
   const calls = fakeFetch(() => new Response(JSON.stringify([
-    { media_id: 1622, title: 'Supernatural', poster_path: '/p.jpg', release_year: 2005, season: 8, episode: 5, url: 'https://x.test/a', updated_at: '2026-01-02T00:00:00Z' },
+    { media_id: 1622, media_type: 'tv', title: 'Supernatural', poster_path: '/p.jpg', release_year: 2005, season: 8, episode: 5, url: 'https://x.test/a', updated_at: '2026-01-02T00:00:00Z' },
   ])));
   const items = await listContinue();
   assert.match(calls[0].url, /order=updated_at\.desc/);
   assert.deepEqual(items[0], {
-    mediaId: 1622, title: 'Supernatural', posterPath: '/p.jpg', releaseYear: 2005,
+    mediaId: 1622, mediaType: 'tv', title: 'Supernatural', posterPath: '/p.jpg', releaseYear: 2005,
     season: 8, episode: 5, url: 'https://x.test/a', updatedAt: '2026-01-02T00:00:00Z',
   });
 });

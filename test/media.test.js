@@ -56,14 +56,23 @@ test('isNextEpisode needs a known season and episode on both sides', () => {
   assert.equal(isNextEpisode(ep(null, null), ep(8, 4)), false);
 });
 
-test('qualifiesForContinue: only TV, only when the show is in the history', () => {
+test('qualifiesForContinue: an episode needs its show in the history', () => {
   const tv = { mediaType: 'tv', tmdbId: 1, season: 8, episode: 5 };
   const watched = { watched: true, progress: ep(8, 4) };
   assert.equal(qualifiesForContinue(tv, watched), true);
   assert.equal(qualifiesForContinue(tv, { watched: false, progress: null }), false);
   assert.equal(qualifiesForContinue(tv, null), false);
-  assert.equal(qualifiesForContinue({ mediaType: 'movie', tmdbId: 1 }, watched), false);
   assert.equal(qualifiesForContinue({ ...tv, episode: 9 }, watched), false);
+});
+
+test('qualifiesForContinue: a movie needs more than 20% played, and not to be in the history', () => {
+  const movie = { mediaType: 'movie', tmdbId: 603 };
+  const unwatched = { watched: false, progress: null };
+  assert.equal(qualifiesForContinue(movie, unwatched, { ratio: 0.21 }), true);
+  assert.equal(qualifiesForContinue(movie, unwatched, { ratio: 0.2 }), false); // more than 20%, not exactly
+  assert.equal(qualifiesForContinue(movie, unwatched), false); // nothing has played
+  assert.equal(qualifiesForContinue(movie, { watched: true, progress: null }, { ratio: 0.5 }), false);
+  assert.equal(qualifiesForContinue(movie, null, { ratio: 0.5 }), false); // history not known yet
 });
 
 test('isAhead: a finished season (no episode) against TMDB counts', () => {
@@ -113,7 +122,7 @@ test('isNextEpisode after a finished season (season only)', () => {
 
 test('qualifiesForContinue works with a finished-season progress', () => {
   const tv = { mediaType: 'tv', tmdbId: 1, season: 9, episode: 1 };
-  assert.equal(qualifiesForContinue(tv, { watched: true, progress: ep(8, null) }, { 8: 23 }), true);
+  assert.equal(qualifiesForContinue(tv, { watched: true, progress: ep(8, null) }, { episodeCounts: { 8: 23 } }), true);
 });
 
 test('isLastEpisode needs the season to be finished, not just the count to match', () => {

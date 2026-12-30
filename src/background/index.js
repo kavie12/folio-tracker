@@ -2,10 +2,10 @@
  * Background (event) page. Keeps one state object per tab, fed by the content scripts:
  *   - the top frame says WHAT is open (TMDB id, season, episode)
  *   - any frame with a <video> says HOW FAR it has played
- * and marks the title as watched at 80%.
+ * and marks the title as watched at 80%. A movie goes to Continue at 20%.
  */
 import { MSG } from '../shared/messages.js';
-import { MIN_DURATION, WATCHED_THRESHOLD, isAhead, mediaKey, nextEpisodeAfter, normalizeRef, progressLabel, qualifiesForContinue } from '../shared/media.js';
+import { CONTINUE_THRESHOLD, MIN_DURATION, WATCHED_THRESHOLD, isAhead, mediaKey, nextEpisodeAfter, normalizeRef, progressLabel, qualifiesForContinue } from '../shared/media.js';
 import { getUser, signIn, signOut } from './auth.js';
 import { fetchEntry, recordWatch, undoApplies, undoWatch } from './folio.js';
 import { getSettings, setSettings } from './settings.js';
@@ -15,7 +15,7 @@ import { getContinue, listContinue, saveContinue, updateContinueLink } from './c
 import { clearUndo, getUndo, saveUndo } from './undo.js';
 
 const STALE_MS = 90_000; // content scripts re-announce every few seconds
-const RETRY_MS = 30_000; // wait before retrying a failed automatic mark
+const RETRY_MS = 30_000; // wait before retrying a failed automatic mark or save
 const PLAYING_MS = 15_000; // a video reporting this recently counts as playing
 
 /** @type {Map<number, any>} tabId -> state. Mirrored to storage.session because event pages get unloaded. */
@@ -37,7 +37,7 @@ function persist() {
 const blankTab = () => ({
   site: null, host: null, url: null, media: null, mediaAt: 0, continueKey: null, nextSaved: null, counts: null,
   videos: {}, entry: null,
-  markedKey: null, markedAuto: false, undoneKey: null, marking: false, lastError: null, retryAt: 0,
+  markedKey: null, markedAuto: false, undoneKey: null, marking: false, lastError: null, retryAt: 0, continueRetryAt: 0,
 });
 const getTab = (id) => {
   if (!tabs.has(id)) tabs.set(id, blankTab());
@@ -94,6 +94,9 @@ async function notify(ref, result, next) {
 
 const sameEpisode = (a, b) => !!a && !!b && a.season === b.season && a.episode === b.episode;
 
+/** Something Continue can hold: a movie, or a TV page with a season and an episode. */
+const canContinue = (ref) => ref.mediaType === 'movie' || (ref.season != null && ref.episode != null);
+
 /**
  * Progress just moved to `progress`. If TMDB says a next episode exists (and has aired), put it in Continue.
  * The link is the episode's own address when the site's address can be built from ids, otherwise the page the
@@ -131,23 +134,25 @@ async function saveNextEpisode(tabId, ref, progress, { replace = null } = {}) {
 }
 
 /**
- * The user's own choice: save the open episode to Continue, whether or not the show is tracked in the history
- * and whether or not it is the "next" episode.
+ * The user's own choice: save the open movie or episode to Continue, however much of it has played, whether or
+ * not the show is tracked in the history and whether or not it is the "next" episode.
  */
 async function addToContinueNow(tabId) {
   const t = tabs.get(tabId);
   const ref = t?.media;
-  if (!ref || ref.mediaType !== 'tv' || ref.season == null || ref.episode == null || !t.url) {
-    return { ok: false, error: 'Open a TV episode first.' };
+  if (!ref || !canContinue(ref) || !t.url) {
+    return { ok: false, error: 'Open a movie or a TV episode first.' };
   }
   const key = mediaKey(ref);
-  const url = t.url; // this episode's link, even if the tab moves on while we save
+  const url = t.url; // this page's link, even if the tab moves on while we save
 
   try {
     const meta = await getDetails(ref);
     await saveContinue(ref, meta, url, { manual: true });
   } catch (err) {
     if (/manual/.test(err.detail ?? '')) return { ok: false, error: 'Continue needs the latest database update (migration 007).' };
+    // The media_type column is missing, or the unique key does not include it yet.
+    if (/media_type|ON CONFLICT/.test(err.detail ?? '')) return { ok: false, error: 'Continue needs the latest database update (migration 009).' };
     return { ok: false, error: err.message };
   }
   if (tabs.get(tabId)?.media && mediaKey(tabs.get(tabId).media) === key) {
@@ -212,23 +217,25 @@ function safePageUrl(raw, host) {
 }
 
 /**
- * Opening the episode right after your recorded progress saves it to Continue, with the page link.
+ * Opening the episode right after your recorded progress saves it to Continue, with the page link. So does
+ * watching more than 20% of a movie, silently.
  * Runs when the page changes, when the popup opens (covers signing in afterwards or an earlier failure),
- * and after an undo.
+ * after an undo, and for movies while they play. `restore` puts a movie back whatever its playback position.
  */
-async function syncContinue(tabId, entry) {
+async function syncContinue(tabId, entry, { restore = false } = {}) {
   const t = tabs.get(tabId);
-  if (!t?.media || t.media.mediaType !== 'tv' || !t.url) return;
+  if (!t?.media || !canContinue(t.media) || !t.url) return;
 
   const ref = t.media;
-  if (ref.season == null || ref.episode == null) return; // Continue needs a season and an episode
-  const url = t.url; // the link of THIS episode, even if the tab moves on while we wait below
+  const isMovie = ref.mediaType === 'movie';
+  const ratio = restore ? 1 : summarizeVideo(t)?.ratio;
+  const url = t.url; // the link of THIS page, even if the tab moves on while we wait below
   const key = mediaKey(ref);
-  if (t.continueKey === key) return; // already handled for this episode (even if the user removed it since)
+  if (t.continueKey === key) return; // already handled for this title (even if the user removed it since)
   if (!(await getSettings()).saveContinue) return;
 
-  // What does the list say about this show? Ask the list itself: the tab's memory is lost when a tab is closed
-  // or the browser restarts, and the same episode may be opened again later.
+  // What does the list say about this title? Ask the list itself: the tab's memory is lost when a tab is closed
+  // or the browser restarts, and the same page may be opened again later.
   let saved;
   try {
     saved = await getContinue(ref);
@@ -242,9 +249,9 @@ async function syncContinue(tabId, entry) {
     }
   };
 
-  // This very episode is already in the list: opening it gives the real link, so keep the record pointing at it.
+  // This very episode or movie is already in the list: opening it gives the real link, so keep the record pointing at it.
   // Nothing new was added, so there is no notification.
-  if (sameEpisode(saved, ref)) {
+  if (isMovie ? saved : sameEpisode(saved, ref)) {
     if (saved.url !== url) {
       try {
         await updateContinueLink(ref, url);
@@ -256,16 +263,17 @@ async function syncContinue(tabId, entry) {
     return;
   }
 
-  // Otherwise the automatic rule: only the episode right after the recorded progress of a tracked show.
+  // Otherwise the automatic rules: the episode right after the recorded progress of a tracked show, or a movie
+  // that is not in the history yet and has played long enough.
   const meta = await getDetails(ref).catch(() => null);
-  if (!meta || !qualifiesForContinue(ref, entry, meta.episodeCounts)) return;
+  if (!meta || !qualifiesForContinue(ref, entry, { episodeCounts: meta.episodeCounts, ratio })) return;
   try {
     await saveContinue(ref, meta, url);
   } catch {
     return;
   }
   handled();
-  await notifyContinue(ref, meta);
+  if (!isMovie) await notifyContinue(ref, meta);
 }
 
 /** Reverses the last mark for the title open in this tab. */
@@ -278,9 +286,11 @@ async function undoNow(tabId) {
   const undo = await getUndo(ref);
   if (!undo) return { ok: false, error: 'Nothing to undo.' };
 
+  let restore = false;
   t.marking = true;
   try {
     const hadNext = t.nextSaved;
+    restore = t.continueKey === key; // a movie that was in Continue before it was marked goes back there
     await undoWatch(ref, undo);
     await clearUndo(ref);
 
@@ -303,8 +313,8 @@ async function undoNow(tabId) {
     setBadge(tabId);
     persist();
     if (t.entry && tabs.get(tabId)?.media && mediaKey(tabs.get(tabId).media) === key) {
-      t.continueKey = null; // the database may have dropped it when this episode was marked
-      syncContinue(tabId, t.entry);
+      t.continueKey = null; // the database may have dropped it when this title was marked
+      syncContinue(tabId, t.entry, { restore });
     }
   }
 }
@@ -320,6 +330,22 @@ async function maybeAutoMark(tabId) {
 
   // recordWatch checks the history first, so a title that is already recorded is not written twice.
   await markNow(tabId, { manual: false });
+}
+
+/** While a movie plays: past 20% it goes to Continue. Marking it as watched takes it out again (a database trigger). */
+async function maybeContinueMovie(tabId) {
+  const t = tabs.get(tabId);
+  if (t?.media?.mediaType !== 'movie' || t.marking || Date.now() < (t.continueRetryAt ?? 0)) return;
+  const key = mediaKey(t.media);
+  if (t.continueKey === key || isDone(t, t.media, t.entry)) return;
+  if (!((summarizeVideo(t)?.ratio ?? 0) > CONTINUE_THRESHOLD) || !(await getUser())) return;
+
+  t.continueRetryAt = Date.now() + RETRY_MS; // playback reports every few seconds: one attempt at a time
+  const entry = t.entry ?? (await fetchEntry(t.media).catch(() => null));
+  if (entry && tabs.get(tabId)?.media && mediaKey(tabs.get(tabId).media) === key) {
+    t.entry = entry;
+    await syncContinue(tabId, entry);
+  }
 }
 
 // ── messages from content scripts ───────────────────────────
@@ -338,7 +364,7 @@ async function onMedia(msg, sender) {
 
   if (before !== after) {
     // A different movie or episode: forget the previous one's playback.
-    Object.assign(t, { videos: {}, entry: null, counts: null, nextSaved: null, markedKey: null, markedAuto: false, undoneKey: null, continueKey: null, lastError: null, retryAt: 0 });
+    Object.assign(t, { videos: {}, entry: null, counts: null, nextSaved: null, markedKey: null, markedAuto: false, undoneKey: null, continueKey: null, lastError: null, retryAt: 0, continueRetryAt: 0 });
     if (ref) {
       getDetails(ref) // warms the cache so the popup opens instantly, and tells us how long each season is
         .then((meta) => {
@@ -380,6 +406,7 @@ async function onVideo(msg, sender) {
   };
   persist();
   await maybeAutoMark(sender.tab.id);
+  await maybeContinueMovie(sender.tab.id);
 }
 
 // ── messages from the popup ─────────────────────────────────
@@ -399,7 +426,6 @@ async function snapshot(tabId) {
   syncContinue(tabId, entry); // fire and forget: the next poll reports the result
 
   const done = isDone(t, ref, entry);
-  const isEpisode = ref.mediaType === 'tv' && ref.season != null && ref.episode != null && !!t.url;
   return {
     ...base,
     media: ref,
@@ -408,7 +434,7 @@ async function snapshot(tabId) {
     video: summarizeVideo(t),
     done,
     continued: t.continueKey === mediaKey(ref) && !done,
-    canAddContinue: isEpisode && !done && t.continueKey !== mediaKey(ref),
+    canAddContinue: canContinue(ref) && !!t.url && !done && t.continueKey !== mediaKey(ref),
     nextSaved: t.nextSaved ?? null,
     autoMarked: t.markedKey === mediaKey(ref) && t.markedAuto,
     undoable: undoApplies(ref, entry, undo),

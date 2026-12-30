@@ -232,7 +232,7 @@ function NowPlaying() {
     button,
     canAddContinue && el('button', {
       class: 'btn btn-ghost',
-      title: 'Save this episode so you can pick up here later',
+      title: `Save this ${media.mediaType === 'movie' ? 'movie' : 'episode'} so you can pick up here later`,
       onclick: async (e) => {
         e.currentTarget.disabled = true;
         e.currentTarget.textContent = 'Adding';
@@ -270,7 +270,9 @@ function ContinueRow(item) {
     Poster({ posterPath: item.posterPath, title: item.title }),
     el('div', { class: 'cont-body' },
       el('h3', { class: 'title display' }, item.title),
-      el('span', { class: 'pill' }, `S${item.season}E${item.episode}`),
+      item.mediaType === 'movie'
+        ? el('div', { class: 'small muted' }, `${item.releaseYear ?? 'Year unknown'}, Movie`)
+        : el('span', { class: 'pill' }, `S${item.season}E${item.episode}`),
       el('div', { class: 'small muted' }, `${host ? `${host}, ` : ''}saved ${timeAgo(item.updatedAt)}`),
     ),
     el('div', { class: 'cont-actions' },
@@ -298,7 +300,7 @@ function ContinueView() {
   if (!cont.items.length) {
     return el('div', { class: 'empty' },
       el('h2', { class: 'display' }, 'Nothing to continue yet'),
-      el('p', { class: 'muted' }, 'Finish an episode, then open the next one on a supported site. It’s saved here with a link back.'),
+      el('p', { class: 'muted' }, 'Finish an episode, then open the next one on a supported site, or start a movie. It’s saved here with a link back.'),
     );
   }
   return el('ul', { class: 'list' }, cont.items.map(ContinueRow));
@@ -326,7 +328,7 @@ function Settings() {
     el('div', { class: 'card', style: 'display:flex;flex-direction:column;gap:14px' },
       toggle('autoMark', 'Mark automatically', 'Add a title once 80% has played.'),
       toggle('notify', 'Notifications', 'Tell me when something is added.'),
-      toggle('saveContinue', 'Save to Continue', 'Save the next episode, and keep its link up to date.'),
+      toggle('saveContinue', 'Save to Continue', 'Save the next episode, and movies after 20%, with an up-to-date link.'),
     ),
     el('div', { class: 'card', style: 'display:flex;flex-direction:column;gap:10px' },
       el('div', {}, el('div', { class: 'small muted' }, 'Signed in as'), el('div', { style: 'font-weight:600;word-break:break-all' }, user.email)),

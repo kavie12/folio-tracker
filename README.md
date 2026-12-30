@@ -10,7 +10,7 @@ Open a movie or episode on a supported site and Folio Tracker recognises it, sho
 - Marks a title as watched at 80%, or manually from the popup
 - **Undo** for any mark
 - TV progress: the latest season and episode, never moved backwards automatically. Finishing a season's last episode stores just the season (`S8`), using TMDB's episode counts
-- **Continue**: the next episode of each show you follow, saved with a link, from the popup and the web app
+- **Continue**: the next episode of each show you follow and the movies you have started, saved with a link, from the popup and the web app
 - Popup showing what is playing, its progress, the Continue list, and the supported sites (click one to open it)
 - Sign in with your Folio email and password; the extension keeps its own session
 - Same dark theme as the web app
@@ -116,7 +116,7 @@ Progress is a season and, optionally, an episode. **A season with no episode mea
 
 ### Continue
 
-Continue keeps one **episode to continue from** per show, with a link to open it. An entry gets there in one of three ways.
+Continue keeps one **episode to continue from** per show, and the movies you have started, with a link to open them. An entry gets there in one of four ways.
 
 **1. After you finish an episode.** When a TV show's progress is updated (at 80%, or by **Mark as watched**), the extension asks TMDB whether a next episode exists:
 
@@ -131,11 +131,13 @@ The link is the episode's own address when the site's addresses can be built fro
 
 **2. When you open the next episode.** If you open the episode right after your recorded progress (S8E5 after S8E4, or S9E1 after a finished season 8), it is saved with the page address. This covers shows whose progress was updated somewhere else, such as the web app.
 
-**3. By hand.** On a TV episode, **Add to Continue** in the popup saves the open episode, whether or not the show is tracked in your history and whether or not it is the next one. Manual entries are kept when a show is removed from your history or its progress is cleared. They are removed when your progress reaches them.
+**3. When you have watched more than 20% of a movie.** It is saved with the page address, silently (no notification). A movie that is already in your history is not added when you watch it again.
 
-Automatic saves only happen for shows tracked in your history (a season recorded), and the database enforces it. If an episode is already in the list nothing is written and no notification is shown, except that its link is refreshed when you open it.
+**4. By hand.** **Add to Continue** in the popup saves the open movie, however little of it has played, or the open episode, whether or not the show is tracked in your history and whether or not it is the next one. Manual entries are kept when a show is removed from your history or its progress is cleared. They are removed when your progress reaches them.
 
-**How it leaves.** When your progress reaches that episode, or finishes its season (here or on the website), it is removed. Clearing a show's progress or removing the show from your history removes automatic entries too. Database triggers do this, so it works whichever app made the change. **Undo** also puts Continue back in step: undoing S8E4 makes S8E4 the next episode again.
+Automatic saves only happen for shows tracked in your history (a season recorded) and movies that are not in it, and the database enforces it. If an episode or movie is already in the list nothing is written and no notification is shown, except that its link is refreshed when you open it.
+
+**How it leaves.** When your progress reaches that episode, or finishes its season (here or on the website), it is removed. A movie is removed when it is marked as watched. Clearing a show's progress or removing the show from your history removes automatic entries too. Database triggers do this, so it works whichever app made the change. **Undo** also puts Continue back in step: undoing S8E4 makes S8E4 the next episode again, and a movie goes back if it was there or more than 20% has played.
 
 **Where you see it.** The **Continue** tab in the popup (the **Continue** button opens the saved link) and the **Continue** page of the web app, where entries can be removed. The current episode shows "Saved to Continue" and, after a mark, "Next up, S8E5, saved to Continue".
 
@@ -156,9 +158,9 @@ Turn all of this off with **Save to Continue** in Settings.
 | --- | --- | --- |
 | Mark automatically | On | Add a title once 80% has played |
 | Notifications | On | Notify when a title is added to your history, progress changes, or an episode is saved to Continue |
-| Save to Continue | On | Save the next episode, and keep its link up to date |
+| Save to Continue | On | Save the next episode, and movies after 20%, and keep their links up to date |
 
-The 80% threshold and the 2-minute minimum video length are constants in `src/shared/media.js`.
+The 80% and 20% thresholds and the 2-minute minimum video length are constants in `src/shared/media.js`.
 
 ## Adding a site
 
@@ -241,7 +243,7 @@ The extension talks to the web app's backend directly and depends only on:
 | --- | --- |
 | `watch_history` columns `user_id, media_id, media_type, title, poster_path, release_year, last_season, last_episode, watched_at` | Reading and writing history (Row Level Security applies) |
 | Unique `(user_id, media_id, media_type)` | Idempotent inserts |
-| `continue_watching` table (migrations `005`, `006` and `007_continue_manual_and_season_complete.sql`) with unique `(user_id, media_id)`, the `manual` flag, and the triggers that guard and prune it | The Continue list |
+| `continue_watching` table (migrations `005`, `006`, `007_continue_manual_and_season_complete.sql` and `009_continue_movies.sql`) with unique `(user_id, media_id, media_type)`, the `manual` flag, and the triggers that guard and prune it | The Continue list |
 | A progress with a season and no episode means the season is finished | Season progress, Continue clean-up |
 | Worker `GET /details/{movie\|tv}/{id}` (TMDB's details, including `seasons` and `last_episode_to_air`) | Title, poster, year, episodes per season, last aired episode |
 | Worker accepts `moz-extension://` origins | Requests from the extension |

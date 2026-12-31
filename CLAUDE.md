@@ -34,6 +34,7 @@ Run all four checks (`lint:code`, `test`, `build`, `lint`) before every commit, 
 - **A TMDB id is only unique per type.** Always match on id and media type.
 - **Site modules fail quietly.** `extract` returns `null` for any page that isn't a watch page. Test it with real addresses and titles.
 - **Privacy:** read only the address, title and `<video>` position of a page. Don't add permissions or hosts unless a feature needs them.
+- **The logo is drawn in three places:** `src/icons/icon.svg` here, and `public/favicon.svg` and `src/components/Logo.tsx` in `../folio`. Change them together, then recreate each PNG: `rsvg-convert -w 48 -h 48 src/icons/icon.svg -o src/icons/icon-48.png`.
 - Don't edit `dist/` or `artifacts/`; both are generated.
 
 ## Releases

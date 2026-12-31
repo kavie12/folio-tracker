@@ -27,7 +27,8 @@ Run all four checks (`lint:code`, `test`, `build`, `lint`) before every commit, 
 
 - **The background page is unloaded when idle.** Anything that must survive goes in `browser.storage`; don't rely on module variables or long timers.
 - **Folio owns the schema.** The tables, triggers and Worker routes this extension needs are listed under "Folio backend" in the README. They change in `../folio/supabase/migrations/` and `../folio/worker/`, and must be live before a release that needs them.
-- **The database can refuse a write.** Triggers decide which automatic entries may be in Continue. Handle a refusal instead of working around it.
+- **The Up next list is called `continue` in the code, the settings and the database.** Only the interface text says "Up next".
+- **The database can refuse a write.** Triggers decide which automatic entries may be in Up next. Handle a refusal instead of working around it.
 - **A progress with a season and no episode means that season is finished.** `nextEpisodeAfter` follows the same rule as `nextEpisode` in `../folio/src/lib/episodes.ts`; change both together.
 - **Automatic progress never moves backwards.** Only an action by the user can lower it.
 - **A TMDB id is only unique per type.** Always match on id and media type.

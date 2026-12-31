@@ -220,10 +220,10 @@ const item = (extra = {}) => ({
 const tab = (doc, name) =>
   [...doc.querySelectorAll(".seg button")].find((b) => b.textContent === name);
 
-test("Continue tab lists saved episodes and opens the saved link", async (t) => {
+test("Up next tab lists saved episodes and opens the saved link", async (t) => {
   t.after(() => mock.timers.reset());
   const { doc, sent, opened } = await open(tvState(), undefined, [item()]);
-  tab(doc, "Continue").click();
+  tab(doc, "Up next").click();
   await settle();
 
   assert.ok(sent.some((m) => m.type === MSG.LIST_CONTINUE));
@@ -241,29 +241,29 @@ test("Continue tab lists saved episodes and opens the saved link", async (t) => 
   assert.deepEqual(opened, ["https://cinejoy.pk/watch/tv/1622/8/5"]);
 });
 
-test("Continue tab never opens a non-http link", async (t) => {
+test("Up next tab never opens a non-http link", async (t) => {
   t.after(() => mock.timers.reset());
   const { doc, opened } = await open(tvState(), undefined, [
     item({ url: "javascript:alert(1)" }),
   ]);
-  tab(doc, "Continue").click();
+  tab(doc, "Up next").click();
   await settle();
   assert.equal(doc.querySelector(".cont .btn-primary"), null);
   assert.equal(opened.length, 0);
 });
 
-test("empty Continue tab explains how entries appear", async (t) => {
+test("empty Up next tab explains how entries appear", async (t) => {
   t.after(() => mock.timers.reset());
   const { doc } = await open(tvState());
-  tab(doc, "Continue").click();
+  tab(doc, "Up next").click();
   await settle();
   assert.match(doc.querySelector(".empty").textContent, /open the next one/);
 });
 
-test("the current page says when it was saved to Continue", async (t) => {
+test("the current page says when it was saved to Up next", async (t) => {
   t.after(() => mock.timers.reset());
   const { doc } = await open(tvState({ continued: true }));
-  assert.match(doc.body.textContent, /Saved to Continue/);
+  assert.match(doc.body.textContent, /Saved to Up next/);
 });
 
 // ── Sites: open the streaming sites ─────────────────────────
@@ -297,8 +297,8 @@ test("the sites listed on the sign-in screen open too", async (t) => {
   assert.deepEqual(opened, ["https://catflix.mov"]);
 });
 
-// ── Add to Continue ─────────────────────────────────────────
-test("Add to Continue appears for an episode that is not in the list, and asks the background to save it", async (t) => {
+// ── Add to Up next ─────────────────────────────────────────
+test("Add to Up next appears for an episode that is not in the list, and asks the background to save it", async (t) => {
   t.after(() => mock.timers.reset());
   const { doc, sent } = await open(
     tvState({
@@ -307,7 +307,7 @@ test("Add to Continue appears for an episode that is not in the list, and asks t
     }),
   );
   const button = [...doc.querySelectorAll(".btn")].find(
-    (b) => b.textContent === "Add to Continue",
+    (b) => b.textContent === "Add to Up next",
   );
   assert.ok(button);
   button.click();
@@ -315,7 +315,7 @@ test("Add to Continue appears for an episode that is not in the list, and asks t
   assert.ok(sent.some((m) => m.type === MSG.ADD_CONTINUE && m.tabId === 7));
 });
 
-test("Add to Continue shows why it failed", async (t) => {
+test("Add to Up next shows why it failed", async (t) => {
   t.after(() => mock.timers.reset());
   const { doc } = await open(tvState({ canAddContinue: true }), undefined, [], {
     [MSG.ADD_CONTINUE]: () => ({
@@ -324,24 +324,24 @@ test("Add to Continue shows why it failed", async (t) => {
     }),
   });
   [...doc.querySelectorAll(".btn")]
-    .find((b) => b.textContent === "Add to Continue")
+    .find((b) => b.textContent === "Add to Up next")
     .click();
   await settle();
   assert.match(doc.querySelector("[role=alert]").textContent, /database is out of date/);
 });
 
-test("Add to Continue is hidden when it is not offered", async (t) => {
+test("Add to Up next is hidden when it is not offered", async (t) => {
   t.after(() => mock.timers.reset());
   const { doc } = await open(
     tvState({ canAddContinue: false, continued: true }),
   );
   assert.equal(
     [...doc.querySelectorAll(".btn")].some(
-      (b) => b.textContent === "Add to Continue",
+      (b) => b.textContent === "Add to Up next",
     ),
     false,
   );
-  assert.match(doc.body.textContent, /Saved to Continue/);
+  assert.match(doc.body.textContent, /Saved to Up next/);
 });
 
 // ── next up ─────────────────────────────────────────────────
@@ -355,7 +355,7 @@ test("after marking, the popup says which next episode was saved", async (t) => 
       entry: { watched: true, progress: { season: 8, episode: 4 } },
     }),
   );
-  assert.match(doc.body.textContent, /Next up, S8E5, saved to Continue/);
+  assert.match(doc.body.textContent, /S8E5 saved to Up next/);
 });
 
 test("no next-up line when nothing follows", async (t) => {
@@ -367,11 +367,11 @@ test("no next-up line when nothing follows", async (t) => {
       entry: { watched: true, progress: { season: 9, episode: null } },
     }),
   );
-  assert.doesNotMatch(doc.body.textContent, /Next up/);
+  assert.doesNotMatch(doc.body.textContent, /saved to Up next/);
 });
 
 // ── movies ──────────────────────────────────────────────────
-test("Continue tab shows a movie with its year and no episode label", async (t) => {
+test("Up next tab shows a movie with its year and no episode label", async (t) => {
   t.after(() => mock.timers.reset());
   const { doc, opened } = await open(tvState(), undefined, [
     item({
@@ -384,7 +384,7 @@ test("Continue tab shows a movie with its year and no episode label", async (t) 
       url: "https://cinejoy.pk/watch/movie/603",
     }),
   ]);
-  tab(doc, "Continue").click();
+  tab(doc, "Up next").click();
   await settle();
   const row = doc.querySelector(".cont");
   assert.match(row.textContent, /The Matrix/);

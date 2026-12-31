@@ -47,7 +47,7 @@ let view = 'now'; // 'now' | 'continue' | 'sites' | 'settings'
 let panel = null; // the element that changes between views
 let pollTimer = null;
 let actionError = null; // error from the last button press (mark or undo)
-let cont = { status: 'idle', items: [], error: null }; // the Continue list
+let cont = { status: 'idle', items: [], error: null }; // the Up next list
 
 const hostOf = (url) => {
   try { return new URL(url).hostname; } catch { return ''; }
@@ -242,10 +242,10 @@ function NowPlaying() {
         await refresh();
         renderPanel();
       },
-    }, 'Add to Continue'),
-    continued && el('p', { class: 'small muted', style: 'text-align:center' }, el('span', { class: 'accent' }, '✓ '), 'Saved to Continue'),
+    }, 'Add to Up next'),
+    continued && el('p', { class: 'small muted', style: 'text-align:center' }, el('span', { class: 'accent' }, '✓ '), 'Saved to Up next'),
     done && nextSaved && el('p', { class: 'small muted', style: 'text-align:center' },
-      el('span', { class: 'accent' }, '✓ '), `Next up, S${nextSaved.season}E${nextSaved.episode}, saved to Continue`),
+      el('span', { class: 'accent' }, '✓ '), `S${nextSaved.season}E${nextSaved.episode} saved to Up next`),
     actionError && el('p', { class: 'small danger', role: 'alert' }, actionError),
     !actionError && lastError && el('p', { class: 'small danger', role: 'alert' }, `${lastError} It will retry automatically.`),
     !done && undone && el('p', { class: 'small muted', style: 'text-align:center' },
@@ -292,14 +292,14 @@ function ContinueView() {
   }
   if (cont.status === 'error') {
     return el('div', { class: 'empty' },
-      el('h2', { class: 'display' }, 'Couldn’t load Continue'),
+      el('h2', { class: 'display' }, 'Couldn’t load Up next'),
       el('p', { class: 'muted' }, cont.error),
       el('button', { class: 'btn btn-ghost', style: 'width:auto;margin-top:12px', onclick: loadContinue }, 'Try again'),
     );
   }
   if (!cont.items.length) {
     return el('div', { class: 'empty' },
-      el('h2', { class: 'display' }, 'Nothing to continue yet'),
+      el('h2', { class: 'display' }, 'Nothing up next yet'),
       el('p', { class: 'muted' }, 'Finish an episode, then open the next one on a supported site, or start a movie. It’s saved here with a link back.'),
     );
   }
@@ -328,7 +328,7 @@ function Settings() {
     el('div', { class: 'card', style: 'display:flex;flex-direction:column;gap:14px' },
       toggle('autoMark', 'Mark automatically', 'Add a title once 80% has played.'),
       toggle('notify', 'Notifications', 'Tell me when something is added.'),
-      toggle('saveContinue', 'Save to Continue', 'Save the next episode, and movies after 20%, with an up-to-date link.'),
+      toggle('saveContinue', 'Save to Up next', 'Save the next episode, and movies after 20%, with an up-to-date link.'),
     ),
     el('div', { class: 'card', style: 'display:flex;flex-direction:column;gap:10px' },
       el('div', {}, el('div', { class: 'small muted' }, 'Signed in as'), el('div', { style: 'font-weight:600;word-break:break-all' }, user.email)),
@@ -364,7 +364,7 @@ function render() {
   app.replaceChildren(
     Header(),
     Segmented(
-      [{ id: 'now', label: 'Playing' }, { id: 'continue', label: 'Continue' }, { id: 'sites', label: 'Sites' }, { id: 'settings', label: 'Settings' }],
+      [{ id: 'now', label: 'Playing' }, { id: 'continue', label: 'Up next' }, { id: 'sites', label: 'Sites' }, { id: 'settings', label: 'Settings' }],
       view,
       (next) => {
         view = next;

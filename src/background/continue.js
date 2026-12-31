@@ -1,4 +1,4 @@
-/** "Continue": the next episode to watch for each show and the movies that were started, with a link back to them. */
+/** "Up next" in the interface: the next episode to watch for each show and the movies that were started, with a link back to them. */
 import { getSession, NotSignedInError } from './auth.js';
 import { rest } from './folio.js';
 

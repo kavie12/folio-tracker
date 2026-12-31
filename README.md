@@ -10,8 +10,8 @@ Open a movie or episode on a supported site and Folio Tracker recognises it, sho
 - Marks a title as watched at 80%, or manually from the popup
 - **Undo** for any mark
 - TV progress: the latest season and episode, never moved backwards automatically. Finishing a season's last episode stores just the season (`S8`), using TMDB's episode counts
-- **Continue**: the next episode of each show you follow and the movies you have started, saved with a link, from the popup and the web app
-- Popup showing what is playing, its progress, the Continue list, and the supported sites (click one to open it)
+- **Up next**: the next episode of each show you follow and the movies you have started, saved with a link, from the popup and the web app
+- Popup showing what is playing, its progress, the Up next list, and the supported sites (click one to open it)
 - Sign in with your Folio email and password; the extension keeps its own session
 - Same dark theme as the web app
 
@@ -112,15 +112,15 @@ Firefox may not give a new extension access to sites automatically. If nothing i
 
 ### Season progress
 
-Progress is a season and, optionally, an episode. **A season with no episode means that season is finished.** The extension stores it that way when you finish the last episode of a season that is over (it asks TMDB how many episodes the season has), so `S8E23` becomes `S8`, and Continue then points at `S9E1`. A season counts as over if it is before the latest season, or if the show has ended. **The newest season of a show that is still airing keeps its episode number**, because TMDB may list only the episodes aired so far and the latest one would otherwise look like the finale. If TMDB's data is not available the episode number is simply kept. Rewatching an old episode never moves a finished season back.
+Progress is a season and, optionally, an episode. **A season with no episode means that season is finished.** The extension stores it that way when you finish the last episode of a season that is over (it asks TMDB how many episodes the season has), so `S8E23` becomes `S8`, and Up next then points at `S9E1`. A season counts as over if it is before the latest season, or if the show has ended. **The newest season of a show that is still airing keeps its episode number**, because TMDB may list only the episodes aired so far and the latest one would otherwise look like the finale. If TMDB's data is not available the episode number is simply kept. Rewatching an old episode never moves a finished season back.
 
-### Continue
+### Up next
 
-Continue keeps one **episode to continue from** per show, and the movies you have started, with a link to open them. An entry gets there in one of four ways.
+Up next keeps one **episode to continue from** per show, and the movies you have started, with a link to open them. An entry gets there in one of four ways.
 
 **1. After you finish an episode.** When a TV show's progress is updated (at 80%, or by **Mark as watched**), the extension asks TMDB whether a next episode exists:
 
-| Progress becomes | Saved to Continue |
+| Progress becomes | Saved to Up next |
 | --- | --- |
 | S8E4, season 8 has more episodes | S8E5 |
 | The last episode of season 8 (stored as `S8`) | S9E1, if season 9 exists |
@@ -133,17 +133,17 @@ The link is the episode's own address when the site's addresses can be built fro
 
 **3. When you have watched more than 20% of a movie.** It is saved with the page address, silently (no notification). A movie that is already in your history is not added when you watch it again.
 
-**4. By hand.** **Add to Continue** in the popup saves the open movie, however little of it has played, or the open episode, whether or not the show is tracked in your history and whether or not it is the next one. Manual entries are kept when a show is removed from your history or its progress is cleared. They are removed when your progress reaches them.
+**4. By hand.** **Add to Up next** in the popup saves the open movie, however little of it has played, or the open episode, whether or not the show is tracked in your history and whether or not it is the next one. Manual entries are kept when a show is removed from your history or its progress is cleared. They are removed when your progress reaches them.
 
 Automatic saves only happen for shows tracked in your history (a season recorded) and movies that are not in it, and the database enforces it. If an episode or movie is already in the list nothing is written and no notification is shown, except that its link is refreshed when you open it.
 
-**How it leaves.** When your progress reaches that episode, or finishes its season (here or on the website), it is removed. A movie is removed when it is marked as watched. Clearing a show's progress or removing the show from your history removes automatic entries too. Database triggers do this, so it works whichever app made the change. **Undo** also puts Continue back in step: undoing S8E4 makes S8E4 the next episode again, and a movie goes back if it was there or more than 20% has played.
+**How it leaves.** When your progress reaches that episode, or finishes its season (here or on the website), it is removed. A movie is removed when it is marked as watched. Clearing a show's progress or removing the show from your history removes automatic entries too. Database triggers do this, so it works whichever app made the change. **Undo** also puts Up next back in step: undoing S8E4 makes S8E4 the next episode again, and a movie goes back if it was there or more than 20% has played.
 
-**Where you see it.** The **Continue** tab in the popup (the **Continue** button opens the saved link) and the **Continue** page of the web app, where entries can be removed. The current episode shows "Saved to Continue" and, after a mark, "Next up, S8E5, saved to Continue".
+**Where you see it.** The **Up next** tab in the popup (the **Continue** button opens the saved link) and the **Up next** page of the web app, where entries can be removed. The current episode shows "Saved to Up next" and, after a mark, "S8E5 saved to Up next".
 
 **Not aired yet.** TMDB lists upcoming episodes. The extension only saves an episode that has already aired, so an entry never links to something you can't watch yet. TMDB data is refreshed every 12 hours for shows that are still airing (3 days otherwise), so a brand new episode can take a while to appear; opening it still saves it (rule 2).
 
-Turn all of this off with **Save to Continue** in Settings.
+Turn all of this off with **Save to Up next** in Settings.
 
 ## Undo
 
@@ -157,8 +157,8 @@ Turn all of this off with **Save to Continue** in Settings.
 | Setting | Default | Does |
 | --- | --- | --- |
 | Mark automatically | On | Add a title once 80% has played |
-| Notifications | On | Notify when a title is added to your history, progress changes, or an episode is saved to Continue |
-| Save to Continue | On | Save the next episode, and movies after 20%, and keep their links up to date |
+| Notifications | On | Notify when a title is added to your history, progress changes, or an episode is saved to Up next |
+| Save to Up next | On | Save the next episode, and movies after 20%, and keep their links up to date |
 
 The 80% and 20% thresholds and the 2-minute minimum video length are constants in `src/shared/media.js`.
 
@@ -171,7 +171,7 @@ One file per site in `src/sites/`. The build generates the content script, the m
 3. Implement `extract({ url, title, document })`. Return `null` for pages that aren't watch pages, otherwise:
    - movie: `{ mediaType: 'movie', tmdbId }`
    - TV: `{ mediaType: 'tv', tmdbId, season, episode }` (season and episode optional)
-4. Optional: if the address of an episode can be built from its ids, add `episodeUrl` to `meta`, for example `'https://example.com/watch/tv/{tmdbId}/{season}/{episode}'` (it needs all three placeholders, https, and a host from `domains`; the build checks this). Continue then links to the next episode before you open it. Leave it out if the address contains anything else, such as a slug or other ids: Continue then uses the page you are watching until you open the episode.
+4. Optional: if the address of an episode can be built from its ids, add `episodeUrl` to `meta`, for example `'https://example.com/watch/tv/{tmdbId}/{season}/{episode}'` (it needs all three placeholders, https, and a host from `domains`; the build checks this). Up next then links to the next episode before you open it. Leave it out if the address contains anything else, such as a slug or other ids: Up next then uses the page you are watching until you open the episode.
 5. Add tests to `test/sites.test.js` with real URLs and titles, then run `npm test && npm run build`.
 
 ```js
@@ -244,8 +244,8 @@ The extension talks to the web app's backend directly and depends only on:
 | --- | --- |
 | `watch_history` columns `user_id, media_id, media_type, title, poster_path, release_year, last_season, last_episode, watched_at` | Reading and writing history (Row Level Security applies) |
 | Unique `(user_id, media_id, media_type)` | Idempotent inserts |
-| `continue_watching` table (Folio's `supabase/migrations/`) with unique `(user_id, media_id, media_type)`, the `manual` flag, and the triggers that guard and prune it | The Continue list |
-| A progress with a season and no episode means the season is finished | Season progress, Continue clean-up |
+| `continue_watching` table (Folio's `supabase/migrations/`) with unique `(user_id, media_id, media_type)`, the `manual` flag, and the triggers that guard and prune it | The Up next list |
+| A progress with a season and no episode means the season is finished | Season progress, Up next clean-up |
 | Worker `GET /details/{movie\|tv}/{id}` (TMDB's details, including `seasons` and `last_episode_to_air`) | Title, poster, year, episodes per season, last aired episode |
 | Worker accepts `moz-extension://` origins | Requests from the extension |
 

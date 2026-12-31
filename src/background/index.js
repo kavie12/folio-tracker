@@ -82,7 +82,7 @@ async function notify(ref, result, next) {
   const label = finished ? `season ${result.progress.season} finished` : progressLabel(ref);
   const name = `${meta?.title ?? 'Title'}${label ? `, ${label}` : ''}`;
   const lines = [name];
-  if (next) lines.push(`Next up: ${progressLabel({ mediaType: 'tv', ...next })}, saved to Continue`);
+  if (next) lines.push(`${progressLabel({ mediaType: 'tv', ...next })} saved to Up next`);
   lines.push('Open the extension to undo.');
   browser.notifications.create(`folio-${mediaKey(ref)}`, {
     type: 'basic',
@@ -166,7 +166,7 @@ async function notifyContinue(ref, meta) {
   browser.notifications.create(`folio-continue-${mediaKey(ref)}`, {
     type: 'basic',
     iconUrl: browser.runtime.getURL('icons/icon-96.png'),
-    title: 'Saved to Continue',
+    title: 'Saved to Up next',
     message: `${meta.title}, ${progressLabel(ref)}`,
   });
 }

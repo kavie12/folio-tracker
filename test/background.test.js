@@ -196,7 +196,7 @@ const progress = (season, episode) => [
   { last_season: season, last_episode: episode, watched_at: "t" },
 ];
 
-test("opening the next episode saves it to Continue, with the link", async () => {
+test("opening the next episode saves it to Up next, with the link", async () => {
   reset(progress(8, 4));
   await open({
     season: 8,
@@ -253,7 +253,7 @@ test("a show that is not in the history is not saved", async () => {
   assert.equal(posts.length, 0);
 });
 
-test("opening a movie does not save it to Continue by itself", async () => {
+test("opening a movie does not save it to Up next by itself", async () => {
   reset([]);
   await open({ mediaType: "movie", url: "https://cinejoy.pk/watch/movie/603" });
   assert.equal(posts.length, 0);
@@ -320,7 +320,7 @@ test("opening the popup saves it if the first attempt could not (for example, si
   assert.equal(state.signedIn, true);
 });
 
-test("a notification is shown when an episode is added to Continue", async () => {
+test("a notification is shown when an episode is added to Up next", async () => {
   reset(progress(8, 4));
   await open({
     season: 8,
@@ -328,7 +328,7 @@ test("a notification is shown when an episode is added to Continue", async () =>
     url: "https://cinejoy.pk/watch/tv/1622/8/5",
   });
   assert.equal(notifications.length, 1);
-  assert.equal(notifications[0].title, "Saved to Continue");
+  assert.equal(notifications[0].title, "Saved to Up next");
   assert.equal(notifications[0].message, "Supernatural, S8E5");
 });
 
@@ -375,7 +375,7 @@ test("re-announcing the same page does not notify again", async () => {
 });
 
 // ── no duplicates ───────────────────────────────────────────
-test("the same episode already in Continue: nothing is written and no notification is sent", async () => {
+test("the same episode already in Up next: nothing is written and no notification is sent", async () => {
   reset(progress(8, 4));
   continueRows = [
     { season: 8, episode: 5, url: "https://cinejoy.pk/watch/tv/1622/8/5" },
@@ -414,7 +414,7 @@ test("opening the same episode again in a new tab does not notify again", async 
   assert.equal(notifications.length, 1);
 });
 
-test("a different episode of a show already in Continue replaces it and notifies", async () => {
+test("a different episode of a show already in Up next replaces it and notifies", async () => {
   reset(progress(8, 5));
   continueRows = [
     { season: 8, episode: 5, url: "https://cinejoy.pk/watch/tv/1622/8/5" },
@@ -499,7 +499,7 @@ async function watchToTheEnd(opts) {
 const markNotification = () =>
   notifications.find((n) => /history|progress/i.test(n.title));
 
-test("after progress moves, the next episode is saved to Continue with a link built from the site template", async () => {
+test("after progress moves, the next episode is saved to Up next with a link built from the site template", async () => {
   reset(progress(8, 3));
   const tabId = await watchToTheEnd({
     season: 8,
@@ -519,7 +519,7 @@ test("after progress moves, the next episode is saved to Continue with a link bu
   assert.equal(saved.title, "Supernatural");
   assert.equal("manual" in saved, false);
 
-  assert.match(markNotification().message, /Next up: S8E5, saved to Continue/); // one notification covers both
+  assert.match(markNotification().message, /S8E5 saved to Up next/); // one notification covers both
 
   const state = await listener({ type: "getState", tabId }, { id: "ext" });
   assert.deepEqual(state.nextSaved, { season: 8, episode: 5 });
@@ -554,7 +554,7 @@ test("finishing a season saves episode 1 of the next season, and the season is s
     { season: 9, episode: 1, url: "https://cinejoy.pk/watch/tv/1622/9/1" },
   ]);
   assert.match(markNotification().message, /season 8 finished/);
-  assert.match(markNotification().message, /Next up: S9E1/);
+  assert.match(markNotification().message, /S9E1 saved to Up next/);
 });
 
 test("nothing is saved after the finale", async () => {
@@ -569,7 +569,7 @@ test("nothing is saved after the finale", async () => {
     (await listener({ type: "getState", tabId }, { id: "ext" })).nextSaved,
     null,
   );
-  assert.doesNotMatch(markNotification().message, /Next up/);
+  assert.doesNotMatch(markNotification().message, /saved to Up next/);
 });
 
 test("nothing is saved while the next episode has not aired yet", async () => {
@@ -583,7 +583,7 @@ test("nothing is saved while the next episode has not aired yet", async () => {
   assert.deepEqual(continueRows, []);
 });
 
-test("an episode already in Continue keeps its link, and another episode there is not overwritten", async () => {
+test("an episode already in Up next keeps its link, and another episode there is not overwritten", async () => {
   // page S8E4 is not the "next" episode after S8E2, so only the progress update is under test
   reset(progress(8, 2));
   continueRows = [
@@ -623,7 +623,7 @@ test("an episode already in Continue keeps its link, and another episode there i
   ]);
 });
 
-test("the Save to Continue setting also covers the next episode", async () => {
+test("the Save to Up next setting also covers the next episode", async () => {
   reset(progress(8, 3));
   local.settings = { saveContinue: false };
   await watchToTheEnd({
@@ -727,7 +727,7 @@ test("opening a different episode does not touch the saved record", async () => 
 });
 
 // ═════════════ undo keeps Continue in step ═════════════
-test("undoing a mark puts the previous episode back in Continue", async () => {
+test("undoing a mark puts the previous episode back in Up next", async () => {
   reset(progress(8, 3));
   const page = "https://cinejoy.pk/watch/tv/1622/8/4";
   const tabId = await watchToTheEnd({ season: 8, episode: 4, url: page });
@@ -747,7 +747,7 @@ test("undoing a mark puts the previous episode back in Continue", async () => {
 });
 
 // ═════════════ manual add ═════════════
-test("Add to Continue saves the open episode for a show that is not tracked, marked as manual", async () => {
+test("Add to Up next saves the open episode for a show that is not tracked, marked as manual", async () => {
   reset([]); // not in the history
   const tabId = await open({
     season: 2,
@@ -773,7 +773,7 @@ test("Add to Continue saves the open episode for a show that is not tracked, mar
   assert.equal(state.continued, true);
 });
 
-test("Add to Continue is not offered for a movie or an episode that is already in the history", async () => {
+test("Add to Up next is not offered for a movie or an episode that is already in the history", async () => {
   reset(progress(8, 6));
   const movie = await open({
     mediaType: "movie",
@@ -797,7 +797,7 @@ test("Add to Continue is not offered for a movie or an episode that is already i
   );
 });
 
-test("Add to Continue explains when the database update is missing", async () => {
+test("Add to Up next explains when the database update is missing", async () => {
   reset([]);
   continueError = {
     code: "PGRST204",
@@ -846,7 +846,7 @@ const play = async (tabId, ratio) => {
   await settle();
 };
 
-test("a movie goes to Continue once more than 20% has played, silently and only once", async () => {
+test("a movie goes to Up next once more than 20% has played, silently and only once", async () => {
   reset([]);
   const tabId = await openMovie();
   await play(tabId, 0.2);
@@ -870,7 +870,7 @@ test("a movie goes to Continue once more than 20% has played, silently and only 
   assert.equal(state.canAddContinue, false);
 });
 
-test("an episode does not go to Continue because of how much has played", async () => {
+test("an episode does not go to Up next because of how much has played", async () => {
   reset([]);
   const tabId = await open({
     season: 2,
@@ -887,7 +887,7 @@ test("a movie that is already in the history is not saved when it is watched aga
   assert.equal(posts.length, 0);
 });
 
-test("a movie that jumps straight past 80% is marked as watched, not saved to Continue", async () => {
+test("a movie that jumps straight past 80% is marked as watched, not saved to Up next", async () => {
   reset([]);
   const tabId = await openMovie();
   await play(tabId, 0.85);
@@ -896,7 +896,7 @@ test("a movie that jumps straight past 80% is marked as watched, not saved to Co
   assert.equal(posts.length, 0);
 });
 
-test("the Save to Continue setting also covers movies", async () => {
+test("the Save to Up next setting also covers movies", async () => {
   reset([]);
   local.settings = { saveContinue: false };
   await play(await openMovie(), 0.5);
@@ -912,7 +912,7 @@ test("a movie the user removed is not saved again while it keeps playing", async
   assert.equal(posts.length, 1);
 });
 
-test("a movie already in Continue only gets its link refreshed", async () => {
+test("a movie already in Up next only gets its link refreshed", async () => {
   reset([]);
   continueRows = [{ season: null, episode: null, url: "https://old.example/" }];
   const tabId = await openMovie();
@@ -923,7 +923,7 @@ test("a movie already in Continue only gets its link refreshed", async () => {
   assert.equal(notifications.length, 0);
 });
 
-test("Add to Continue saves a movie before it reaches 20%", async () => {
+test("Add to Up next saves a movie before it reaches 20%", async () => {
   reset([]);
   const tabId = await openMovie();
   const state = await listener({ type: "getState", tabId }, { id: "ext" });
@@ -937,7 +937,7 @@ test("Add to Continue saves a movie before it reaches 20%", async () => {
   assert.equal(notifications.length, 0);
 });
 
-test("undoing a mark puts a movie back in Continue only if it was there", async () => {
+test("undoing a mark puts a movie back in Up next only if it was there", async () => {
   reset([]);
   let tabId = await openMovie();
   await listener({ type: "addContinue", tabId }, { id: "ext" }); // added at 0%
@@ -955,7 +955,7 @@ test("undoing a mark puts a movie back in Continue only if it was there", async 
   assert.equal(posts.length, 0);
 });
 
-test("Add to Continue explains when the database cannot hold movies yet", async () => {
+test("Add to Up next explains when the database cannot hold movies yet", async () => {
   reset([]);
   continueError = {
     code: "42P10",
